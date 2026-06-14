@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>AI Image Recognition</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+
+<style>
+body{
+font-family:Arial;
+text-align:center;
+padding:20px;
+background:#f5f5f5;
+}
+
+.container{
+background:white;
+padding:20px;
+border-radius:10px;
+max-width:600px;
+margin:auto;
+box-shadow:0 2px 10px rgba(0,0,0,0.1);
+}
+
+img{
+max-width:300px;
+margin-top:20px;
+border-radius:5px;
+}
+
+h2{
+margin-top:20px;
+color:#333;
+font-size:18px;
+}
+
+input{
+margin:20px 0;
+}
+
+#result{
+padding:15px;
+background:#f0f0f0;
+border-radius:5px;
+min-height:70px;
+word-wrap:break-word;
+}
+
+.error{
+background:#ffe0e0;
+color:#d00;
+}
+
+.success{
+background:#e0ffe0;
+color:#080;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+<h1>🤖 Image Recognition Using AI</h1>
+
+<input type="file" id="imageUpload" accept="image/*">
+
+<br><br>
+
+<img id="preview" style="display:none; max-width:300px;">
+
+<h2 id="result">Loading model...</h2>
+</div>
+
+<script>
+
+// ✅ FIXED: Correct model URL (5loe not 51oe)
+const MODEL_URL = "https://teachablemachine.withgoogle.com/models/5loeAhLBbT/";
+
+let model;
+let isModelLoaded = false;
+
+async function init() {
+    try {
+        document.getElementById("result").innerHTML = "⏳ Loading AI model... Please wait.";
+        
+        // Load the model
+        model = await tmImage.load(
+            MODEL_URL + "model.json",
+            MODEL_URL + "metadata.json"
+        );
+        
+        isModelLoaded = true;
+        console.log("Model loaded successfully!", model);
+        document.getElementById("result").innerHTML = "✅ Ready! Upload an image to classify.";
+        document.getElementById("result").className = "success";
+        
+    } catch(error) {
+        console.error("Error loading model:", error);
+        document.getElementById("result").innerHTML = "❌ Error: Could not load AI model.<br><br>" +
+            "Make sure you:<br>" +
+            "1. Have a valid Teachable Machine model URL<br>" +
+            "2. Are connected to the internet<br>" +
+            "3. The model exists at: " + MODEL_URL;
+        document.getElementById("result").className = "error";
+    }
+}
+
+// Start loading the model
+init();
+
+document.getElementById("imageUpload").addEventListener("change", async function(event){
+
+    const file = event.target.files[0];
+    
+    if(!file) {
+        return;
+    }
+    
+    if(!isModelLoaded) {
+        document.getElementById("result").innerHTML = "⏳ Model still loading. Please wait a moment and try again.";
+        return;
+    }
+    
+    const img = document.getElementById("preview");
+    img.style.display = "block";
+    img.src = URL.createObjectURL(file);
+    
+    document.getElementById("result").innerHTML = "🔍 Analyzing image...";
+    document.getElementById("result").className = "";
+    
+    img.onload = async () => {
+        try {
+            // Make sure the image is valid
+            if (!img.complete || img.naturalWidth === 0) {
+                throw new Error("Invalid image");
+            }
+            
+            const predictions = await model.predict(img);
+            
+            if (!predictions || predictions.length === 0) {
+                throw new Error("No predictions received");
+            }
+            
+            // Find the highest confidence prediction
+            let highest = predictions[0];
+            predictions.forEach(item => {
+                if(item.probability > highest.probability) {
+                    highest = item;
+                }
+            });
+            
+            // Display the result
+            document.getElementById("result").innerHTML = 
+                "🏆 <strong>" + highest.className + "</strong><br>" +
+                "Confidence: " + (highest.probability * 100).toFixed(2) + "%";
+            
+            if (highest.probability > 0.8) {
+                document.getElementById("result").className = "success";
+            } else {
+                document.getElementById("result").className = "";
+            }
+            
+        } catch(error) {
+            console.error("Prediction error:", error);
+            document.getElementById("result").innerHTML = "❌ Error during prediction: " + error.message;
+            document.getElementById("result").className = "error";
+        }
+        
+        // Clean up
+        URL.revokeObjectURL(img.src);
+    };
+    
+    img.onerror = () => {
+        document.getElementById("result").innerHTML = "❌ Error: Could not load the image. Please try a different file.";
+        document.getElementById("result").className = "error";
+    };
+});
+
+</script>
+
+</body>
+</html>
